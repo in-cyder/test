@@ -1,9 +1,6 @@
 just some basic notes
 hsadfas
 fasdfasfj
-asf
-sf
-asdf
-as
-f
-fsa
+
+rabbitmq will be added next
+also need to add kong and nginx
