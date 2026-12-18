@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 )
 
 type Order struct {
@@ -42,7 +43,7 @@ func createOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp, err := http.Post("http://localhost:8081/order-created", "application/json", bytes.NewBuffer(data))
+	resp, err := http.Post(os.Getenv("NOTIFICATION_URL")+"/order-created", "application/json", bytes.NewBuffer(data))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
