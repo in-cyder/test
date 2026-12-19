@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+/* ---- raw theme tokens (dark default + light override) ---- */
+:root {
+    color-scheme: dark;
+    --bg: #0c0a0e;
+    --surface: #151119;
+    --surface-2: color-mix(in srgb, var(--surface) 70%, var(--bg));
+    --glass: rgba(246, 241, 236, .06);
+    --text: #f6f1ec;
+    --text-2: #9c919a;
+    --line: rgba(246, 241, 236, .12);
+    --line-strong: rgba(246, 241, 236, .28);
+    --accent: #a98bff;
+    --focus: #c9b6ff;
+    --on-accent: #0c0a0e;
+    --needs: #f0b44c;
+    --needs-soft: rgba(240, 180, 76, .14);
+    --failed: #ff6b6b;
+    --failed-soft: rgba(255, 107, 107, .12);
+    --grid-line: rgba(246, 241, 236, .035);
+    --grid-dot: rgba(246, 241, 236, .2);
+    --shadow-float: 0 40px 100px -50px rgba(0, 0, 0, .75);
+    --win-close: #c42b1c;
+    --grid-cell: 28px;
+    --dur-snappy: 452ms;
+    --spring-snappy: linear(
+            0, 0.0523, 0.1673, 0.3245, 0.4843, 0.6289, 0.7499, 0.8447, 0.9094,
+            0.9562, 0.9880, 1.0082, 1.0195, 1.0246, 1.0254, 1.0234, 1.0198, 1.0157,
+            1.0118, 1.0083, 1.0054, 1.0033, 1.0017, 1.0006, 0.9999, 0.9995, 1.0000
+    );
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #fbf7f2;
+    --surface: #f3ede6;
+    --surface-2: color-mix(in srgb, var(--surface) 55%, var(--bg));
+    --glass: rgba(30, 19, 32, .04);
+    --text: #1e1320;
+    --text-2: #6b5a67;
+    --line: rgba(30, 19, 32, .12);
+    --line-strong: rgba(30, 19, 32, .3);
+    --accent: #6d3fd6;
+    --focus: #6d3fd6;
+    --on-accent: #fffcf8;
+    --needs: #8a5300;
+    --needs-soft: rgba(176, 108, 0, .12);
+    --failed: #c22a2a;
+    --failed-soft: rgba(194, 42, 42, .1);
+    --grid-line: rgba(30, 19, 32, .045);
+    --grid-dot: rgba(30, 19, 32, .2);
+    --shadow-float: 0 40px 90px -50px rgba(30, 19, 32, .35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --spring-snappy: ease-out;
+        --dur-snappy: 120ms;
+    }
+}
+
+/* ---- map tokens into Tailwind v4 utilities ---- */
+@theme inline {
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-glass: var(--glass);
+    --color-text: var(--text);
+    --color-text-2: var(--text-2);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-accent: var(--accent);
+    --color-focus: var(--focus);
+    --color-on-accent: var(--on-accent);
+    --color-needs: var(--needs);
+    --color-needs-soft: var(--needs-soft);
+    --color-failed: var(--failed);
+    --color-failed-soft: var(--failed-soft);
+    --color-win-close: var(--win-close);
+
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-pix: "Silkscreen", var(--font-mono);
+    --font-win: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+    --shadow-float: var(--shadow-float);
+    --animate-blink: blink 1.1s steps(1) infinite;
+    --animate-slide-up: slide-up var(--dur-snappy) var(--spring-snappy);
+}
+
+@keyframes blink {
+    50% { opacity: 0; }
+}
+
+@keyframes slide-up {
+    from { opacity: 0; transform: translateY(10px) scale(.98); }
+    to { opacity: 1; transform: none; }
+}
+
+@layer base {
+    html, body, #root {
+        min-height: 100vh;
+    }
+    body {
+        background-color: var(--bg);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
+    }
+    button, input {
+        font: inherit;
+        color: inherit;
+    }
+    :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+        border-radius: 6px;
+    }
+}
+
+@utility grid-bg {
+    background-image:
+            radial-gradient(circle at 0 0, var(--grid-dot) 1px, transparent 1.25px),
+            linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: var(--grid-cell) var(--grid-cell);
+}
+
+@utility btn-spring {
+    transition:
+            background-color 140ms,
+            color 140ms,
+            border-color 140ms,
+            filter 140ms,
+            transform var(--dur-snappy) var(--spring-snappy);
+}
