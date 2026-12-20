@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -33,6 +34,29 @@ func appendToFile(p Payload) error {
 		return err
 	}
 	return f.Sync() // flush to disk before we report success
+}
+
+func findOrder(id int64) (Payload, bool, error) {
+	f, err := os.Open(ordersFile)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return Payload{}, false, nil
+		}
+		return Payload{}, false, err
+	}
+	defer f.Close()
+
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		var p Payload
+		if err := json.Unmarshal(sc.Bytes(), &p); err != nil {
+			continue // partial line - still writing to it
+		}
+		if p.OrderId == id {
+			return p, true, nil
+		}
+	}
+	return Payload{}, false, nil
 }
 
 func loadLastID() int64 {

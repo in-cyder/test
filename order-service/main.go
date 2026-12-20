@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 	//"time"
@@ -92,8 +93,23 @@ func createOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 func searchOrder(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	fmt.Println(id)
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	p, found, err := findOrder(id)
+	if err != nil {
+		log.Printf("search order %d: %v", id, err)
+		writeError(w, http.StatusInternalServerError, "could not find order")
+		return
+	}
+	if !found {
+		writeError(w, http.StatusNotFound, "order not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
 }
 
 func getHealth(w http.ResponseWriter, r *http.Request) {
