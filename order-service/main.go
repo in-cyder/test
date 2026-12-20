@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
-	"sync/atomic"
+	"sync"
+	"time"
 	//"time"
 )
 
-var nextId atomic.Int64
+var (
+	mu     sync.Mutex
+	lastID int64
+)
 
 type Order struct {
 	Item     string `json:"item"`
@@ -24,10 +27,46 @@ type Payload struct {
 	Quantity int    `json:"quantity"`
 }
 
+var httpClient = &http.Client{Timeout: 5 * time.Second}
+
+func saveNewOrder(in Order) (Payload, error) {
+	mu.Lock()
+	defer mu.Unlock()
+
+	p := Payload{
+		OrderId:  lastID + 1,
+		Item:     in.Item,
+		Quantity: in.Quantity,
+	}
+	if err := appendToFile(p); err != nil {
+		return Payload{}, err
+	}
+	lastID = p.OrderId
+	return p, nil
+}
+
+func notify(p Payload) error {
+	data, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+
+	url := getenv("NOTIFICATION_URL", "http://localhost:8081") + "/order-created"
+	resp, err := httpClient.Post(url, "application/json", bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("notification service returned %s", resp.Status)
+	}
+	return nil
+}
+
 func createOrder(w http.ResponseWriter, r *http.Request) {
-	decoder := json.NewDecoder(r.Body)
 	var in Order
-	if err := decoder.Decode(&in); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
@@ -36,30 +75,20 @@ func createOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Printf("Item: %s\nQuantity: %d\n", in.Item, in.Quantity)
-
-	id := nextId.Add(1)
-	payload := Payload{
-		OrderId:  id,
-		Item:     in.Item,
-		Quantity: in.Quantity,
-	}
-	data, err := json.Marshal(payload)
+	payload, err := saveNewOrder(in)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		log.Printf("save order: %v", err)
+		writeError(w, http.StatusInternalServerError, "could not save order")
 		return
 	}
 
-	resp, err := http.Post(os.Getenv("NOTIFICATION_URL")+"/order-created", "application/json", bytes.NewBuffer(data))
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+	if err := notify(payload); err != nil {
+		log.Printf("notify order %d: %v", payload.OrderId, err)
+		writeError(w, http.StatusBadGateway, "order saved but notification failed")
 		return
 	}
-	defer resp.Body.Close()
-	fmt.Println("Webhook sent")
-	// fmt.Println("Response: ", resp)
 
-	writeJSON(w, http.StatusCreated, map[string]int64{"order_id": id})
+	writeJSON(w, http.StatusCreated, map[string]int64{"order_id": payload.OrderId})
 }
 
 func searchOrder(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +104,7 @@ func logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		//start := time.Now()
 		next.ServeHTTP(w, r)
-		log.Printf("%s %s %s", r.Method, r.URL.Path)
+		log.Printf("%s %s", r.Method, r.URL.Path)
 	})
 }
 
@@ -94,6 +123,10 @@ func cors(next http.Handler) http.Handler {
 }
 
 func main() {
+	if err := initStore(); err != nil {
+		log.Fatalf("init store: %v", err)
+	}
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", getHealth)
